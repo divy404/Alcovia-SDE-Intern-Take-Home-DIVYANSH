@@ -43,3 +43,22 @@ Rather than scattering cleanup logic across endpoints, `DataStore` loads and nor
    * **Stale roadmap vs. progress log (`ST002`):** `roadmaps.json` (`updated_at: 2026-12-01`) marks `ST002-G1-M2` as `"done"`, whereas `progress_logs.json` `L057` (`2026-12-18`) notes it is still pending.
 8. **Action State & Reset Support:**
    * `DataStore.reset()` restores clean in-memory state from `data/`, resets sequential counters (`T-0001`, `FB-0001`) and monthly reschedule counts, and truncates `actions_log.jsonl`.
+
+---
+
+## Phase 2: Authorization & Privacy Layer (`app/auth.py`)
+
+All identity, ownership, and content-visibility checks are centralized in `app/auth.py` so every tool enforces the same privacy boundaries.
+
+### Decisions & Safeguards Implemented
+
+1. **Structured Tool Errors (`ToolError`):**
+   * Enforces the four contract error codes: `forbidden`, `not_found`, `invalid_request`, and `needs_clarification`.
+2. **Caller & Role Verification (`validate_caller`):**
+   * Validates `role` (`teen`, `parent`, `coach`) and checks `caller_id` against the matching table (`students`, `parents`, or `coaches`). Unknown IDs or role mismatches return `forbidden`.
+3. **Privacy-First Student Authorization (`get_authorized_student_ids`, `authorize_student`):**
+   * Scopes `teen` callers strictly to themselves, and `parent`/`coach` callers to their linked `student_ids`.
+   * Checks caller ownership **before** checking student existence so unauthorized callers receive `forbidden` rather than discovering whether arbitrary `student_id`s exist.
+4. **Role-Based Content Filtering:**
+   * `can_view_internal_faqs()` and `can_view_internal_session_note()` restrict `audience: "internal"` FAQs (`F020`, `F021`) and session `internal_note` fields (`S010` prompt injection, `S012` sensitive family note) exclusively to `coach` callers.
+
