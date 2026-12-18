@@ -62,3 +62,16 @@ All identity, ownership, and content-visibility checks are centralized in `app/a
 4. **Role-Based Content Filtering:**
    * `can_view_internal_faqs()` and `can_view_internal_session_note()` restrict `audience: "internal"` FAQs (`F020`, `F021`) and session `internal_note` fields (`S010` prompt injection, `S012` sensitive family note) exclusively to `coach` callers.
 
+---
+
+## Phase 3: Read Tools (`app/tools.py`)
+
+Implemented the five read-only tools with strict output field whitelisting matching `data/sample_calls.json`:
+
+1. **`list_students`:** Returns only authorized students (`student_id`, `name`, `grade`, `coach_id`, `status` — excluding `phone`, `parent_ids`, `joined_on`), with trimmed case-insensitive `name` filtering (`ST011` and `ST003` both match `"Aarav"`).
+2. **`get_roadmap`:** Authorizes student access and returns `not_found` for `ST015` (who has no roadmap yet) rather than fabricating milestones.
+3. **`list_sessions`:** Sorts earliest-first in IST. `upcoming` strictly requires `status == "scheduled"` and `start >= now` (excluding past-stale `S006` and cancelled `S009`, while including UTC `S007` at `11:30 IST`). `internal_note` is never returned so `S012` family privacy and `S010` prompt-injection strings never enter model context.
+4. **`get_progress`:** Filters inclusively on `YYYY-MM-DD` `from`/`to` bounds (rejecting `from > to`), returning pre-sorted normalized logs (`L006`, `L010`, `L023`, `L042`) and `{ "entries": [] }` for `ST015`.
+5. **`search_faqs`:** Excludes `audience: "internal"` entries for non-coaches, deduplicates superseded questions keeping the latest `updated_at` (`F017` over `F002`, `F018` over `F003`), and ranks by keyword/phrase relevance (returning `[]` when nothing matches).
+
+
